@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@import "./tokens.css";
+@import "react-grid-layout/css/styles.css";
+@import "react-resizable/css/styles.css";
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  /* Visible keyboard focus everywhere. Non-negotiable for this audience. */
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  button { font-family: inherit; }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ---- board ---------------------------------------------------------------- */
+
+/* No page scroll on the board: widgets scroll their own contents instead. */
+.react-grid-item {
+  transition: transform 180ms ease, width 180ms ease, height 180ms ease;
+}
+.react-grid-item.react-grid-placeholder {
+  background: var(--color-ink);
+  opacity: 0.12;
+  border-radius: var(--radius-card);
+}
+.react-grid-item.resizing,
+.react-grid-item.react-draggable-dragging {
+  z-index: 20;
+  transition: none;
+}
+
+/* The default library handle is a tiny grey triangle. Make it a visible grip,
+   and only while arranging. */
+.react-resizable-handle::after { display: none; }
+.is-arranging .react-grid-item > .react-resizable-handle {
+  width: 22px;
+  height: 22px;
+  right: 6px;
+  bottom: 6px;
+  border-right: 3px solid var(--color-ink);
+  border-bottom: 3px solid var(--color-ink);
+  border-bottom-right-radius: 8px;
+  opacity: 0.45;
+}
+.is-arranging .react-grid-item > .react-resizable-handle:hover { opacity: 1; }
+.react-grid-item > .react-resizable-handle { opacity: 0; }
+
+.is-arranging .react-grid-item { cursor: grab; }
+.is-arranging .react-grid-item:active { cursor: grabbing; }
+.is-arranging .react-grid-item:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
+  border-radius: var(--radius-card);
+}

@@ -1,0 +1,31 @@
+/* Design tokens. Change a value here and the whole app follows.
+   Direction: color-blocked bento cards — near-black type on low-saturation pastels,
+   large radii, geometric display type. Each feature keeps one stable card colour so
+   you can find it by colour before you've read the label. */
+@theme {
+  /* surfaces */
+  --color-canvas: #eeeeeb; /* page background */
+  --color-paper: #ffffff;  /* neutral card */
+  --color-line: #e2e2dd;   /* hairlines, ring track */
+
+  /* card tones — assigned per feature in features/registry.ts */
+  --color-mint: #c6e8d5;
+  --color-peach: #f6cdb2;
+  --color-butter: #f6e396;
+  --color-lilac: #dccdf4;
+  --color-sky: #c6dbf4;
+
+  /* type */
+  --color-ink: #16161a;   /* all body and heading text, on every tone */
+  --color-slate: #6b6f72; /* secondary text */
+  --color-accent: #16161a;      /* selected / primary action */
+  --color-accent-soft: #e9e9e4; /* subtle fill on white cards */
+
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
+  --font-label: "Outfit", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 28px;
+  --radius-inner: 18px;
+  --radius-pill: 999px;
+}
