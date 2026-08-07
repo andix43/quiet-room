@@ -6,6 +6,9 @@ import { Sheet } from "@/components/ui/Sheet";
 import { isDark, SurfaceProvider } from "@/components/ui/tone";
 import { getFeature } from "@/lib/featureRegistry";
 import { useSessionLog } from "@/lib/useSessionLog";
+import { repo } from "@/lib/db";
+import { isCloudMode } from "@/lib/supabase";
+import { useErrorStore } from "@/lib/errors";
 import { useAppStore } from "@/store/useAppStore";
 import { QuickActionDock } from "./QuickActionDock";
 import { EndSessionSheet } from "./EndSessionSheet";
@@ -21,6 +24,14 @@ const NAV = [
 ];
 
 export function AppShell() {
+  // Run before the first render that could use a stale id.
+  const scope = isCloudMode ? `cloud:${repo.currentUserId()}` : "local";
+  if (useAppStore.getState().dataScope !== scope) {
+    useAppStore.getState().ensureScope(scope);
+  }
+  const errorMessage = useErrorStore((s) => s.message);
+  const dismissError = useErrorStore((s) => s.dismiss);
+
   const quickActionId = useAppStore((s) => s.openQuickAction);
   const setQuickAction = useAppStore((s) => s.setQuickAction);
   const { running, start, end } = useSessionLog();
@@ -124,6 +135,17 @@ export function AppShell() {
           Drag a widget to move it, pull its bottom-right corner to resize. With one
           focused: arrow keys move, shift and arrow keys resize.
         </p>
+      )}
+
+      {errorMessage && (
+        <div className="mx-auto mt-3 flex max-w-[1600px] items-start gap-3 rounded-[var(--radius-inner)] bg-paper px-4 py-3">
+          <p className="flex-1 text-[15px]">
+            That didn't save: {errorMessage}
+          </p>
+          <button onClick={dismissError} className="font-label text-xs uppercase tracking-wide text-slate hover:text-ink">
+            Dismiss
+          </button>
+        </div>
       )}
 
       <main className={`mx-auto max-w-[1600px] px-4 pt-3 ${onBoard ? "pb-24" : "pb-32"}`}>

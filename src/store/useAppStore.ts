@@ -14,6 +14,8 @@ interface AppState {
   /** null until the user moves something; defaults come from the registry. */
   layout: BoardLayout | null;
   arranging: boolean;
+  /** "local" or "cloud:<user id>" — which store the ids below point into. */
+  dataScope: string | null;
   /** Per-widget colour/photo overrides, keyed by feature id. */
   widgetStyles: Record<string, Partial<Surface>>;
   /** The whiteboard itself. */
@@ -33,6 +35,8 @@ interface AppState {
   setActiveTask: (id: string | null) => void;
   setActiveSession: (id: string | null) => void;
   setQuickAction: (id: string | null) => void;
+  /** Drops references to rows that don't exist in the current data source. */
+  ensureScope: (scope: string) => void;
   setLayout: (layout: BoardLayout) => void;
   setArranging: (on: boolean) => void;
   setWidgetStyle: (id: string, patch: Partial<Surface>) => void;
@@ -53,6 +57,7 @@ export const useAppStore = create<AppState>()(
       openQuickAction: null,
       layout: null,
       arranging: false,
+      dataScope: null,
       widgetStyles: {},
       boardStyle: {},
       dataVersion: 0,
@@ -73,6 +78,19 @@ export const useAppStore = create<AppState>()(
       setActiveTask: (id) => set({ activeTaskId: id }),
       setActiveSession: (id) => set({ activeSessionId: id }),
       setQuickAction: (id) => set({ openQuickAction: id }),
+      ensureScope: (scope) =>
+        set((s) =>
+          s.dataScope === scope
+            ? {}
+            : {
+                dataScope: scope,
+                // Board layout, colours and toggles are portable. Row ids are not:
+                // a task id from localStorage is a foreign-key violation in Postgres.
+                activeTaskId: null,
+                activeSessionId: null,
+                activePresetId: null,
+              },
+        ),
       setLayout: (layout) => set({ layout, activePresetId: null }),
       setArranging: (on) => set({ arranging: on }),
       setWidgetStyle: (id, patch) =>
