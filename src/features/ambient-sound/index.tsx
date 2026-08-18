@@ -15,20 +15,22 @@ export const ambientSoundConfig = z.object({
   autoplay: z.boolean().default(true),
 });
 
+type Status = "idle" | "loading" | "playing" | "paused" | "blocked" | "error";
+
 export default function AmbientSound({ config, updateConfig }: FeatureProps) {
   const { trackId, volume, autoplay } = ambientSoundConfig.parse(config);
   const { density } = useWidgetSize();
   const compact = density === "compact";
 
   const track = findTrack(trackId);
-  const [openCategory, setOpenCategory] = useState(() => categoryOf(trackId)?.id ?? AMBIENT_CATEGORIES[0].id);
+  const [openCategory, setOpenCategory] = useState(
+    () => categoryOf(trackId)?.id ?? AMBIENT_CATEGORIES[0].id,
+  );
   const category = AMBIENT_CATEGORIES.find((c) => c.id === openCategory);
 
   const player = useMemo(() => new LoopPlayer(), []);
-  const [playing, setPlaying] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [waitingForGesture, setWaitingForGesture] = useState(false);
+  const [status, setStatus] = useState<Status>("idle");
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
 
   const playerRef = useRef(player);
   playerRef.current = player;
@@ -41,32 +43,31 @@ export default function AmbientSound({ config, updateConfig }: FeatureProps) {
   const play = async (id: string) => {
     const next = findTrack(id);
     if (!next) return;
-    setError(null);
-    setLoading(true);
+    setErrorDetail(null);
+    setStatus("loading");
     try {
       await player.play(repo.publicAudioUrl(next.file), volume);
-      setPlaying(true);
-      setWaitingForGesture(false);
+      setStatus("playing");
     } catch (e) {
-      // A page load with no click yet can't start audio — browsers require a gesture.
-      if (e instanceof DOMException && e.name === "NotAllowedError") setWaitingForGesture(true);
-      else setError(`No audio at ${next.file}`);
-      setPlaying(false);
-    } finally {
-      setLoading(false);
+      // Autoplay before any click is refused by the browser, which is not an error.
+      if (e instanceof DOMException && e.name === "NotAllowedError") {
+        setStatus("blocked");
+        return;
+      }
+      setStatus("error");
+      setErrorDetail(e instanceof Error ? e.message : String(e));
+      console.error("Ambient sound failed", { file: next.file, url: repo.publicAudioUrl(next.file), error: e });
     }
   };
 
-  // Resume the chosen track by itself: once on mount, and again on the first click or
-  // keypress if the browser refused the first attempt.
   useEffect(() => {
-    if (!autoplay || !trackId || playing || loading) return;
+    if (!autoplay || !trackId || status === "playing" || status === "loading") return;
     void play(trackId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoplay, trackId]);
 
   useEffect(() => {
-    if (!waitingForGesture || !trackId) return;
+    if (status !== "blocked" || !trackId) return;
     const resume = () => void play(trackId);
     window.addEventListener("pointerdown", resume, { once: true });
     window.addEventListener("keydown", resume, { once: true });
@@ -75,7 +76,7 @@ export default function AmbientSound({ config, updateConfig }: FeatureProps) {
       window.removeEventListener("keydown", resume);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waitingForGesture, trackId]);
+  }, [status, trackId]);
 
   const choose = (id: string) => {
     updateConfig({ trackId: id });
@@ -83,9 +84,9 @@ export default function AmbientSound({ config, updateConfig }: FeatureProps) {
   };
 
   const toggle = () => {
-    if (playing) {
+    if (status === "playing") {
       player.stop();
-      setPlaying(false);
+      setStatus("paused");
     } else if (trackId) {
       void play(trackId);
     }
@@ -94,40 +95,37 @@ export default function AmbientSound({ config, updateConfig }: FeatureProps) {
   const shuffle = () => {
     const pool = AMBIENT_CATEGORIES.flatMap((c) => c.tracks).filter((t) => t.id !== trackId);
     const pick = pool[Math.floor(Math.random() * pool.length)];
-    if (pick) {
-      setOpenCategory(categoryOf(pick.id)?.id ?? openCategory);
-      choose(pick.id);
-    }
+    if (!pick) return;
+    setOpenCategory(categoryOf(pick.id)?.id ?? openCategory);
+    choose(pick.id);
   };
+
+  const statusLine = {
+    idle: "pick something below",
+    loading: "loading…",
+    playing: "playing",
+    paused: "paused",
+    blocked: "tap anywhere to start",
+    error: "couldn't load this one",
+  }[status];
 
   return (
     <Card title="Sound">
-      {/* Transport stays put at the top; the browsing happens below it. */}
       <div className="flex items-center gap-3">
         <button
           onClick={toggle}
-          disabled={loading || !trackId}
+          disabled={status === "loading" || !trackId}
           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink text-paper disabled:opacity-30"
-          aria-label={playing ? "Pause" : "Play"}
+          aria-label={status === "playing" ? "Pause" : "Play"}
         >
-          {playing ? <Pause size={19} /> : <Play size={19} />}
+          {status === "playing" ? <Pause size={19} /> : <Play size={19} />}
         </button>
 
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-[17px] font-medium">
             {track?.label ?? "Nothing chosen"}
           </p>
-          <p className="truncate text-[13px] text-slate">
-            {loading
-              ? "loading…"
-              : waitingForGesture
-                ? "tap anywhere to start"
-                : playing
-                  ? "playing"
-                  : track
-                    ? "paused"
-                    : "pick something below"}
-          </p>
+          <p className="truncate text-[13px] text-slate">{statusLine}</p>
         </div>
 
         <button
@@ -150,11 +148,17 @@ export default function AmbientSound({ config, updateConfig }: FeatureProps) {
         aria-label="Volume"
       />
 
-      {/* Six categories won't wrap tidily in a narrow widget, so this row scrolls. */}
-      <div className="mt-4 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+      {/* Six tabs won't wrap tidily in a narrow widget, so this row scrolls sideways. */}
+      <div
+        className="mt-4 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+        role="tablist"
+        aria-label="Sound categories"
+      >
         {AMBIENT_CATEGORIES.map((c) => (
           <button
             key={c.id}
+            role="tab"
+            aria-selected={c.id === openCategory}
             onClick={() => setOpenCategory(c.id)}
             className={`shrink-0 rounded-[var(--radius-pill)] px-3.5 py-1.5 font-display text-[14px] font-medium ${
               c.id === openCategory ? "bg-ink text-paper" : "bg-paper/70 hover:bg-paper"
@@ -164,6 +168,8 @@ export default function AmbientSound({ config, updateConfig }: FeatureProps) {
           </button>
         ))}
       </div>
+
+      {category && !compact && <p className="mt-2 text-[13px] text-slate">{category.hint}</p>}
 
       <div className="mt-2 flex flex-wrap gap-1.5">
         {category?.tracks.map((t) => (
@@ -179,11 +185,24 @@ export default function AmbientSound({ config, updateConfig }: FeatureProps) {
         ))}
       </div>
 
-      {error && (
-        <p className="mt-3 text-sm text-slate">
-          {error}. Upload it to the ambient bucket, or drop it in{" "}
-          <code className="font-label">/public/audio</code>.
-        </p>
+      {status === "error" && track && (
+        <div className="mt-3 rounded-[var(--radius-inner)] bg-paper p-3 text-sm">
+          <p>
+            Couldn't load <code className="font-label">{track.file}</code>.
+          </p>
+          {errorDetail && <p className="mt-1 text-slate">{errorDetail}</p>}
+          <a
+            href={repo.publicAudioUrl(track.file)}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1 inline-block underline decoration-ink underline-offset-4"
+          >
+            Open the file URL directly
+          </a>
+          <p className="mt-1 text-slate">
+            A 400 means it isn't in the bucket under that exact name.
+          </p>
+        </div>
       )}
 
       {!compact && (
