@@ -1,3 +1,4 @@
+import Mirror, { mirrorConfig } from "./mirror";
 import type { FeatureDefinition } from "./types";
 import { FEATURE_IDS } from "./ids";
 
@@ -11,6 +12,19 @@ import DopamineMenu from "./dopamine-menu";
 import AmbientSound, { ambientSoundConfig } from "./ambient-sound";
 import BreathingExercise from "./breathing-exercise";
 import MovementBreak, { movementBreakConfig } from "./movement-break";
+
+const mirror: FeatureDefinition = {
+  id: FEATURE_IDS.mirror,
+  name: "Mirror",
+  category: "body_doubling",
+  description: "Your own camera, as a mirror. Nothing is recorded.",
+  component: Mirror,
+  defaultEnabled: false, // new feature: opt in from the Add tray until it's proven
+  requiresBackend: false,
+  configSchema: mirrorConfig,
+  tone: "sky",
+  defaultLayout: { x: 9, y: 0, w: 3, h: 5, minW: 2, minH: 4 },
+};
 
 const nextStepView: FeatureDefinition = {
   id: FEATURE_IDS.nextStepView,
@@ -139,6 +153,7 @@ export const FEATURE_REGISTRY: FeatureDefinition[] = [
   ambientSoundPlayer,
   breathingExercise,
   movementBreakTimer,
+  mirror,
 ];
 
 // Guard against duplicate ids, which would silently break preset loading.

@@ -13,4 +13,5 @@ export const FEATURE_IDS = {
   ambientSound: "ambient_sound",
   breathingExercise: "breathing_exercise",
   movementBreak: "movement_break",
+  mirror: "mirror",
 } as const;
